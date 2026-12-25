@@ -247,8 +247,11 @@ def main():
             for p in hit_protected:
                 e(p, "PROTECTED_PATH",
                   f"受保护路径被非白名单提交改动（{short}：{subject}）；"
-                  f"仅 {', '.join(sorted(authors))} 或标题前缀 "
-                  f"{', '.join(prefixes)} 放行，人工发布走 .github/scripts/bump-version.sh")
+                  f"放行通道：作者 {', '.join(sorted(authors))}、标题前缀 "
+                  f"{', '.join(prefixes)}，或提交信息含 "
+                  f"{trailer or 'Protected-Change-Approved-By'}: <授权人>"
+                  f"（授权人取自 .agents/gate-config.json 的 protected_change_allowed_values）；"
+                  f"人工发布走 .github/scripts/bump-version.sh")
 
         # README.MD 只拦版本行（启动 jar 名）的变化，正常文档改动放行
         if README_PATH in touched and not whitelisted:
@@ -257,8 +260,12 @@ def main():
             if old_ver and new_ver and old_ver != new_ver:
                 e(README_PATH, "README_VERSION_CHANGED",
                   f"README 启动 jar 名被非白名单提交改动（{short}：{subject}）："
-                  f"{old_ver} -> {new_ver}；仅 {', '.join(sorted(authors))} 或标题前缀 "
-                  f"{', '.join(prefixes)} 放行，人工发布走 .github/scripts/bump-version.sh")
+                  f"{old_ver} -> {new_ver}；"
+                  f"放行通道：作者 {', '.join(sorted(authors))}、标题前缀 "
+                  f"{', '.join(prefixes)}，或提交信息含 "
+                  f"{trailer or 'Protected-Change-Approved-By'}: <授权人>"
+                  f"（授权人取自 .agents/gate-config.json 的 protected_change_allowed_values）；"
+                  f"人工发布走 .github/scripts/bump-version.sh")
 
     if args.json:
         print(json.dumps(pc.envelope("range-check", not errs, None, errs, warns,
