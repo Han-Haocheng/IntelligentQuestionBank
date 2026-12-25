@@ -102,3 +102,17 @@ jobs:
 
       - name: 样式令牌校验
         run: bash .agents/scripts/check_md_tokens.sh
+
+  # ---------- PR 必须对应 Issue ----------
+  pr-issue-link:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v5
+
+      - name: 校验 PR 正文指向存在的 Issue
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 .agents/scripts/check_pr_issue.py
