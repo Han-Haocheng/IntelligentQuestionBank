@@ -10,7 +10,7 @@
 1. **先对齐**：实质请求先输出「理解 / 异议 / 动作」。方案有错误、风险或会累积技术债时必须反驳并给替代方案；不可逆、敏感、跨契约、需求歧义 → 停下等确认。
 2. **分支与推送**：任务在短命分支上开发（命名 `line/<issue号>-<slug>`），经 PR 合入 `dev`；`dev` 为集成分支，`main` / `beta` 只由发布工作流以合并或快进更新。禁止 force、rebase、打标签、直接 push `dev` / `main` / `beta`；push 任务分支与开 PR 只在用户明说「推送」后执行（协调者持预授权时的 fast-forward 推 dev 除外）。
 3. **提交带 pathspec**：`git commit -m "..." -- <文件>`；禁止 `git add -A`；误暂存用 `git restore --staged <文件>` 摘出，不动工作树；禁止 `--no-verify`。
-4. **禁改清单**：版本声明文件（见「版本与发布」）、`CHANGELOG.md`、依赖与锁文件、`.github/workflows/` 发布三件（beta / formal / release）、他人未提交改动。人工发布走 `.github/scripts/bump-version.sh`。
+4. **禁改清单**：版本声明文件（见「版本与发布」）、`CHANGELOG.md`、依赖与锁文件、`.github/workflows/` 发布三件（beta / formal / release）、他人未提交改动。人工发布走 `.github/scripts/bump-version.sh`。受保护路径的例外：提交信息含 `Protected-Change-Approved-By: <授权人>` 且该值在 `gate-config.json` 的 `protected_change_allowed_values` 内时，L1 与 L2 一致放行；此外无其它通道（`chore(release)` 前缀与 `github-actions[bot]` 作者沿用发布白名单）。
 5. **提交前必跑与 CI**：提交前跑 `python3 .agents/scripts/platform_entries.py check`；有结构化任务时加 `python3 .agents/scripts/task check <任务id>` 与 `python3 .agents/scripts/gate.py check`。PR 由 GitHub CI（`.github/workflows/ci.yml`）把关，检查名为 `frontend-build` / `backend-package` / `qbank-web-package` / `style-tokens`；在 ruleset 打开 required status checks 之前，本地门禁仍需全绿。
 6. **写域互斥**：同一文件域同一时刻只允许一个写者，动手前声明写域；全量构建与门禁由协调者统一执行。
 7. **任务状态以 GitHub 为准**：Issue 记录需求与状态、PR 记录交付与审查、Project 看板做调度；`.agents/COLLAB_STATE.md` 与 `.agents/tasks/` 降为本机缓存（供离线使用），与 GitHub 冲突时以 GitHub 为准，不再要求持锁才能写。
@@ -64,7 +64,7 @@
 
 现状：dev ruleset 尚未打开 required status checks 与 pull_request 规则，CI 已存在但不强制；开启动作在 GitHub 侧，须由仓库管理员执行。
 
-版本放行白名单：作者 `github-actions[bot]` 或标题前缀 `chore(release)`；其余提交触及版本声明或 `CHANGELOG.md` 一律由 L2 阻断。
+版本放行白名单：作者 `github-actions[bot]` 或标题前缀 `chore(release)`；其余提交触及版本声明或 `CHANGELOG.md` 一律由 L2 阻断；受保护路径另有人类授权通道：提交信息带 `Protected-Change-Approved-By: <授权人>`（授权人取自 `gate-config.json`）
 
 ## 已知缺口（登记，非裁决）
 
