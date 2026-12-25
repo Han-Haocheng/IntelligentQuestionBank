@@ -90,9 +90,9 @@
   "build": {
     "frontend": {
       "cmd": [
-        "npm",
-        "run",
-        "build"
+        "bash",
+        "-c",
+        "npm ci && npm run build"
       ],
       "cwd": "frontend"
     },
