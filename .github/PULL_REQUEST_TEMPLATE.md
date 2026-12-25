@@ -1,3 +1,5 @@
+Closes #<issue号>
+
 <!-- 提交前确认：目标分支为 dev（main / beta 不接受人工 PR 合并）；任务分支命名 line/<issue号>-<slug>；改动只落在本次任务的写域内。 -->
 
 ## 关联 Issue
