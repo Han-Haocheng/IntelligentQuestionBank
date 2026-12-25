@@ -100,7 +100,6 @@
       "cmd": [
         "mvn",
         "-B",
-        "-DskipTests",
         "package",
         "--file",
         "backend/pom.xml"
