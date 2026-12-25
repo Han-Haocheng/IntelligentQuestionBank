@@ -60,13 +60,6 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
 
-      - name: 升级版本号并提交 dev
-        run: |
-          bash .github/scripts/bump-version.sh "${FORMAL}"
-          git add frontend/package.json frontend/package-lock.json backend/pom.xml qbank-web/pom.xml README.MD
-          git commit -m "chore(release): v${FORMAL}" -- frontend/package.json frontend/package-lock.json backend/pom.xml qbank-web/pom.xml README.MD
-          git push origin HEAD:dev
-
       - name: 配置发布部署密钥 (推送受保护的 main)
         env:
           RELEASE_DEPLOY_KEY: ${{ secrets.RELEASE_DEPLOY_KEY }}
@@ -82,6 +75,13 @@ jobs:
           git remote add publish "git@github.com:${GITHUB_REPOSITORY}.git" 2>/dev/null || git remote set-url publish "git@github.com:${GITHUB_REPOSITORY}.git"
           echo "PUBLISH_REMOTE=publish" >> "$GITHUB_ENV"
           echo "main 推送将使用部署密钥 (bypass 分支规则集)"
+
+      - name: 升级版本号并提交 dev
+        run: |
+          bash .github/scripts/bump-version.sh "${FORMAL}"
+          git add frontend/package.json frontend/package-lock.json backend/pom.xml qbank-web/pom.xml README.MD
+          git commit -m "chore(release): v${FORMAL}" -- frontend/package.json frontend/package-lock.json backend/pom.xml qbank-web/pom.xml README.MD
+          git push "${PUBLISH_REMOTE}" HEAD:dev
 
       - name: 快进更新 main
         run: |
