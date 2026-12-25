@@ -23,6 +23,7 @@ environment:
 
 baseline: ff0f64fdb88dbd2929e75e49747bab10227ef7f3
 last_known_good: ff0f64fdb88dbd2929e75e49747bab10227ef7f3
+> 本机缓存：权威源为 GitHub Issue / PR / Projects（见 AGENTS.md 硬性约定第 7 条）。本文件内容可能过期，不作为判据。
 
 ## Session Log
 
@@ -37,13 +38,13 @@ last_known_good: ff0f64fdb88dbd2929e75e49747bab10227ef7f3
 
 ## Active Tasks
 
-### TASK-003（v1.4.1 里程碑 #12：qbank-web 全量 MD3 迁移）
+### TASK-003（v1.4.1 里程碑 #12：qbank-web 全量 MD3 迁移）（已失效：无对应任务书，见 AGENTS.md 已知缺口）
 - 目标：qbank-web 模板与静态样式全量 MD3 迁移（brief: docs/12-qbank-web-md3-迁移方案.md；scope: qbank-web/src/main/resources/templates/**; static/css/app.css；影响域：vendor 引用不回归、data-bs-* JS hooks 类名不动、前端 Vue MD3 令牌一致）
 - 状态：stages_done——P1 令牌层+btn/表单/焦点环、P2 布局导航、P3 卡片/表格/分页/徽章/提醒/弹窗/语义按钮、P4 Bootstrap↔MD3 令牌桥接+字阶收口全部完成；2026-09-17 令牌已与前端对齐（e9d9455）
 - 阻塞点：待人工视觉验收（14 页目测）；验收通过后关闭 #12 并推进 v1.4.1 正式发布
 - 验证：qbank-web `mvn -B -DskipTests package --file qbank-web/pom.xml`（干净 worktree）；14 视图目测
 
-### TASK-004（v1.4.1 周期：frontend 前端 MD3 L2 收口）
+### TASK-004（v1.4.1 周期：frontend 前端 MD3 L2 收口）（已失效：无对应任务书，见 AGENTS.md 已知缺口）
 - 目标：按 docs/13 实施 P1-P5（brief: docs/13-frontend-md3-审计与迁移方案.md；scope: frontend/src/styles.css、frontend/src/stores/theme.js、frontend/src/views/**、frontend/src/components/**（不含 frontend/package.json 与 package-lock.json）；影响域：theme.js ↔ styles.css 令牌契约、qbank-web 令牌同步、不改后端 API、不改依赖、不改版本声明 5 处、不写 CHANGELOG）
 - 状态：plan_delivered（owner_session: coord-20260917-1126；L2 路线 + P1-P5 + 验收标准 + 影响域已写入 docs/13）
 - 阻塞点：等用户评审 docs/13 后才动代码；工作区 `frontend/node_modules/@rollup/rollup-linux-x64-gnu` 因 FUSE 孤儿文件（`.fuse_hidden*`）导致 `npm ci` ENOTEMPTY，门禁暂以原生 FS 副本验证
