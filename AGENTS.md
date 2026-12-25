@@ -21,7 +21,7 @@
 
 > 本节登记本仓 AI 工作流的现状事实与最小口径，不复制全局文档全文；全局 `~/.dsh/AGENTS.md` 优先级更高，冲突以全局为准。
 
-1. **派工机制现状**：本仓无 `.agents/flow` → project-flow 未初始化 → 按通用派工执行：不建卡、不写决策、不做 claim / 门禁台账动作。若后续建卡，任务书以 `.agents/tasks/TASK-00x`（markdown，已跟踪）为准；当前仅 `TASK-001.md`、`TASK-002.md`。任务以 GitHub Issue 为载体，派工对应一条 `line/<issue号>-<slug>` 短命分支或本机工作树分支，交付经 PR 合入 `dev`；PR 由 CI 把关。
+1. **派工机制现状**：本仓无 `.agents/flow` → project-flow 未初始化 → 按通用派工执行：不建卡、不写决策、不做 claim / 门禁台账动作。若后续建卡，任务书以 `.agents/tasks/TASK-00x`（markdown，已跟踪）为准；当前仅 `TASK-001.md`、`TASK-002.md`。任务以 GitHub Issue 为载体，派工对应一条 `line/<issue号>-<slug>` 短命分支或本机工作树分支，交付经 PR 合入 `dev`；PR 由 CI 把关。看板与标签口径（2026-12-25 建立）：Project #4「智能题库仓 任务看板」（https://github.com/users/Han-Haocheng/projects/4，已链接本仓）；字段 Status（Todo / In Progress / In Review / Blocked / Done）、Priority（P0 / P1 / P2）、Area（frontend / backend / qbank-web / db / spec / infra）；标签前缀 type/*（feat / fix / docs / chore / spec / ci）、area/*（同名六域）、status/blocked；原有 bug / enhancement / accessibility 等 10 个标签保留不动。
 2. **台账判定键与遗留物**：判定键 = 主检出 `<root>/.agents/flow/flow.json` 存在且 `schema: 2`；不存在即未初始化（依据：project-flow `packages/core/lib/store/contract.mjs:24` `CONTRACT_REL = '.agents/flow/flow.json'`、`CONTRACT.md:1365`）。遗留物：根 `flow.json`（schema 1，2026-10-28，未跟踪未入库，当前 loader 无读取点）与 `.dsh/flow/`（schema 2 但 `store.root = ".dsh/flow"`，2026-10-30，被 `.gitignore:31` 忽略）均为 2026-11-08 布局变更前产物（project-flow `fe4827d`）；**派工 / 门禁 / 巡检不读不写、不作判据**，清理另立一笔。本工作树内无这两处遗留物。
 3. **子代理角色与写域**：三类角色——分析（只读取证）/ 实现（改文件、跑门禁）/ 裁决（评审放行），按领域长期复用、不新建同域代理；同一文件同一时刻仅一个写者。派工必须写死双重范围（可读范围、可写路径、可跑命令）。角色定义与纪律引用全局 §一，本文件不复制全文。
 4. **派工必带项**：① 技能（本仓无 `.agents/flow` 且无仓内角色技能时，改为内联「逐步骤循环表：步 / 命令 / 判据 / 回退」，并写明这是替代口径）；② 禁 `wait_agent` 轮询，派工后本轮收尾、等唤醒；③ 子代理只回结论，不贴完整 diff 与长日志。三项均为全局 §一的收窄，不新增权限。
@@ -62,7 +62,7 @@
 | L2 | `.github/workflows/`（`discipline.yml` 静态门禁 + `ci.yml` 构建测试） | 权威，不可绕过 | 提交范围校验（格式 / 禁改文件 / 白名单）、平台入口同源、任务与门禁自检、GitHub CI 四个构建/测试检查（frontend-build / backend-package / qbank-web-package / style-tokens） |
 | L3 | 协调者验收 | 兜底 | 复查提交内容、全仓复跑门禁、检查影响域接口兼容 |
 
-现状：dev ruleset 尚未打开 required status checks 与 pull_request 规则，CI 已存在但不强制；开启动作在 GitHub 侧，须由仓库管理员执行。
+现状（更新于 2026-12-25）：dev 的 ruleset 已开启 required status checks 与 pull_request 规则（四个检查名见上表；`required_approving_review_count=0`、只允许 squash、bypass 仅 DeployKey），`static`（discipline.yml）与四个构建检查均已真实跑过并通过；main/beta 的 ruleset 仍无必需检查。
 
 版本放行白名单：作者 `github-actions[bot]` 或标题前缀 `chore(release)`；其余提交触及版本声明或 `CHANGELOG.md` 一律由 L2 阻断；受保护路径另有人类授权通道：提交信息带 `Protected-Change-Approved-By: <授权人>`（授权人取自 `gate-config.json`）
 
@@ -81,6 +81,7 @@
 - **doc-standard 将 docs/ 业务文档判为 design 而必然判红**：证据 = `.agents/scripts/gate.py:45-53`（路径不含 incident/release/task 即归 design）、`:90-94`（仅对暂存区中 `docs/` 的 .md 调 `doc_check.validate`）、`.agents/doc-standard.json` 只有 `vague_words`/`max_lines`/`required_sections` 三键、无按路径或文件名匹配的键；实测 5 个业务 md 行数为 739/245/179/101/329（design 上限 150）、必备章节缺 8、含糊词「可能」命中。现状 = `docs/` 下业务文档一旦进入暂存区并按 design 校验即报错，与其是否真是设计文档无关；该路径仅在 `gate.py check` 跑起来时才可达（见本节「L2 不跑 `gate.py check`」条）。本轮不动：修它要改门禁口径（新增路径豁免或类型映射），属契约面变更且不在本轮授权内。
 - **受保护路径在「重命名走」时两层均漏拦**：证据 = 2026-12-25 本工作树实测：`git mv` 一个受保护文件（改为非受保护名）后 `git diff --cached --name-status` 为 `R100 旧 新`，而 `--name-only` 只列新名（`diff.renames` 默认 true）；L1 `.githooks/commit-msg` 与 L2 `.agents/scripts/range_check.py` 取文件集合都用 `--name-only`，实测两层 rc 均为 0（放行）。现状 = 受保护文件可经重命名绕过两层拦截（既有口径，非本轮引入）。本轮不动：收紧需两层同时改为比对 `--name-status` 的旧名（或加 `--no-renames` / `-M0`），属门禁口径变更，未获授权。
 - **dev 强制规则已开启（更新于 2026-12-25）**：证据 = `gh api repos/Han-Haocheng/IntelligentQuestionBank/rulesets/22777166` 实测 `rules=[deletion, non_fast_forward, pull_request, required_status_checks]`、`bypass=[{actor_type: DeployKey, bypass_mode: always}]`、required checks = `frontend-build` / `backend-package` / `qbank-web-package` / `style-tokens`、`strict_required_status_checks_policy=false`、`required_approving_review_count=0`、`allowed_merge_methods=[squash]`；`22776837`（main/beta）未改动。现状 = dev 上必须经 PR 且四个检查通过才可合入，直推仅 DeployKey 可绕过（供发布流推送版本提交）。本次不动：main/beta 的 ruleset 仍无必需检查，如需加固另立一笔。
+- **分支命名依赖 Issue 号，但无「何时建 Issue」的口径**：证据 = 2026-12-25 本轮工作无对应 Issue，分支只能命名为 `line-20261225-spec-sync`（偏离第 2 条的 `line/<issue号>-<slug>`）。现状 = 规范要求分支名带 Issue 号，却未规定谁在何时建 Issue、无 Issue 时如何命名；本次按日期段命名并在此登记。处置 = 另立一笔定口径（例如「派工前由 Lead 建 Issue 并回填编号」）。
 - **合并方式已收口（更新于 2026-12-25）**：证据 = `gh repo view` 实测 `mergeCommitAllowed=false`、`squashMergeAllowed=true`、`rebaseMergeAllowed=false`、`deleteBranchOnMerge=true`（此前读数为三开关全开 + 不自动删分支）。现状 = 只允许 squash 合并、合并后自动删头分支。本次不动：该设置已在 GitHub 侧生效，本条仅同步读数。
 - **发布流的 DeployKey 推 dev 尚未被真实执行**：证据 = 2026-12-25 dev push 触发的 Beta Release run `51751266145` 全部 12 个业务步 skipped（阈值 `RELEASE_THRESHOLD=10`，实测 `git rev-list --count origin/beta..origin/dev` = 1）；历史上唯一真跑 run `40514667213`（2026-10-27）用的是**改动前**的工作流（`GITHUB_TOKEN` 直推 dev），不能证明新路径。现状 = `git push "${PUBLISH_REMOTE}" HEAD:dev` 这条新路径需等 dev 相对 beta 再积约 9 个提交、或手动派发一次 beta 才会被验证；main/beta 的规则集仍无必需检查，其直推不经构建测试。
 - **本地 `pull.rebase=true` 与第 2 条相冲（已修）**：证据 = `git config --get-regexp 'pull\.'` 实测曾为 `true`；现状 = 本仓已改为 `pull.rebase=false` + `pull.ff=only`；全局 `~/.gitconfig` 仍为 `pull.rebase=true`（按用户裁决本轮不动，由仓库级覆盖生效）。
