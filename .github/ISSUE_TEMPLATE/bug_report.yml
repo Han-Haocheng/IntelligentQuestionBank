@@ -1,0 +1,75 @@
+name: "缺陷报告"
+description: "报告一个可复现的缺陷，并附可复算的原始证据"
+title: "[BUG] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        提缺陷前请先确认两件事：① 问题在最新 `dev` 分支上仍可复现；② 已按同一动作至少重跑过一次。
+        「证据」一栏要贴命令与原始输出摘录，只写结论（例如「构建失败」）的条目会被打回。
+  - type: textarea
+    id: phenomenon
+    attributes:
+      label: 现象
+      description: 用一句话说清坏在哪里（页面 / 接口 / 命令），不要写猜测的原因。
+      placeholder: 例：书架页在深色主题下标题文字与背景同色，文字不可见。
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 复现步骤
+      description: 按 1 / 2 / 3 逐条写出可照做的动作；写清起始状态、分支或提交号、输入数据。
+      placeholder: |
+        1. 在分支 dev（提交 <sha>）执行 ...
+        2. ...
+        3. 观察到 ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望行为
+      description: 写清「正确」的标准是什么，必须是他人照着也能判定的说法。
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际行为
+      description: 写清实际发生了什么；有报错时给出关键行原文，不要只写「报错」。
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: 环境
+      description: 操作系统 / 浏览器 / 运行时与依赖版本；与本仓代码相关时补分支与提交号。
+      placeholder: |
+        操作系统：<如 Ubuntu 24.04>
+        浏览器：<如 Chrome 131>
+        版本：dev @ <sha>；JDK <版本>；Node <版本>
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 证据
+      description: 选填。贴可复算的命令与原始输出摘录（不要只写结论）；输出过大时只贴关键行并注明落盘路径。
+      placeholder: |
+        $ <命令>
+        <原始输出摘录>
+        rc=<退出码>
+    validations:
+      required: false
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 验收标准
+      description: 必填。逐条写成可判定的 checklist 文字，每条都必须能被判定为通过 / 不通过。
+      placeholder: |
+        - [ ] 深色主题下书架页标题与背景对比度 ≥ 4.5:1
+        - [ ] 按上面复现步骤重跑不再出现该现象
+    validations:
+      required: true

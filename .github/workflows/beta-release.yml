@@ -78,24 +78,14 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
 
-      - name: 升级版本号并提交 dev
-        if: steps.gate.outputs.proceed == 'true'
-        run: |
-          git checkout -B dev origin/dev
-          bash .github/scripts/bump-version.sh "${NEXT}"
-          git add frontend/package.json frontend/package-lock.json backend/pom.xml qbank-web/pom.xml README.MD
-          git commit -m "chore(release): 版本号升级至 v${NEXT}" -- frontend/package.json frontend/package-lock.json backend/pom.xml qbank-web/pom.xml README.MD
-          git push origin HEAD:dev
-
       - name: 配置发布部署密钥 (推送受保护的 beta)
         if: steps.gate.outputs.proceed == 'true'
         env:
           RELEASE_DEPLOY_KEY: ${{ secrets.RELEASE_DEPLOY_KEY }}
         run: |
           if [ -z "${RELEASE_DEPLOY_KEY}" ]; then
-            echo "::warning::未配置 RELEASE_DEPLOY_KEY, 回退 GITHUB_TOKEN; beta 受规则集保护, 推送可能被拒"
-            echo "PUBLISH_REMOTE=origin" >> "$GITHUB_ENV"
-            exit 0
+            echo "::error::未配置 RELEASE_DEPLOY_KEY; dev/beta 受规则集保护, GITHUB_TOKEN 推送必被拒" >&2
+            exit 1
           fi
           mkdir -p ~/.ssh
           printf '%s\n' "${RELEASE_DEPLOY_KEY}" > ~/.ssh/qbank_release_key
@@ -104,6 +94,15 @@ jobs:
           git remote add publish "git@github.com:${GITHUB_REPOSITORY}.git" 2>/dev/null || git remote set-url publish "git@github.com:${GITHUB_REPOSITORY}.git"
           echo "PUBLISH_REMOTE=publish" >> "$GITHUB_ENV"
           echo "beta 推送将使用部署密钥 (bypass 分支规则集)"
+
+      - name: 升级版本号并提交 dev
+        if: steps.gate.outputs.proceed == 'true'
+        run: |
+          git checkout -B dev origin/dev
+          bash .github/scripts/bump-version.sh "${NEXT}"
+          git add frontend/package.json frontend/package-lock.json backend/pom.xml qbank-web/pom.xml README.MD
+          git commit -m "chore(release): 版本号升级至 v${NEXT}" -- frontend/package.json frontend/package-lock.json backend/pom.xml qbank-web/pom.xml README.MD
+          git push "${PUBLISH_REMOTE}" HEAD:dev
 
       - name: 合并 dev → beta
         if: steps.gate.outputs.proceed == 'true'

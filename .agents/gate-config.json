@@ -90,9 +90,9 @@
   "build": {
     "frontend": {
       "cmd": [
-        "npm",
-        "run",
-        "build"
+        "bash",
+        "-c",
+        "npm ci && npm run build"
       ],
       "cwd": "frontend"
     },
@@ -100,7 +100,6 @@
       "cmd": [
         "mvn",
         "-B",
-        "-DskipTests",
         "package",
         "--file",
         "backend/pom.xml"
@@ -141,7 +140,9 @@
     ],
     "release_subject_prefix": [
       "chore(release)"
-    ]
+    ],
+    "protected_change_trailer": "Protected-Change-Approved-By",
+    "protected_change_allowed_values": ["Han-Haocheng"]
   },
   "release_workflows": [
     ".github/workflows/beta-release.yml",

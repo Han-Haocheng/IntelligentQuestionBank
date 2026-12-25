@@ -1,14 +1,132 @@
 #!/usr/bin/env bash
+# .githooks/commit-msg — L1 强制层（提交格式 + 受保护路径/README 版本行的人类授权通道）
+# 受保护路径拦截从 pre-commit 移到本钩子：只有 commit-msg 阶段能读到提交信息。
 set -u
 msg_file=${1:?缺少 commit message 文件}
+say() { echo "[gate] $*" >&2; }
+
+# ---------- ① 提交标题格式（Conventional Commits） ----------
 if ! grep -qE "^(feat|fix|docs|chore|ci|refactor|style)(\([^)]+\))?: .+" "$msg_file"; then
   echo "[gate] 提交标题不符合 Conventional Commits" >&2
   exit 1
 fi
+
+# ---------- ② 结构化任务 trailer（仅有任务上下文时） ----------
 if [ -n "${GATE_TASK_ID:-}" ] || [ -s .agents/tasks/.current ]; then
   if ! grep -qE "^Task: T-[0-9]{8}-[0-9]{2}$" "$msg_file"; then
     echo "[gate] 结构化任务提交缺少 Task trailer" >&2
     exit 1
   fi
 fi
-exit 0
+
+# ---------- ③ 受保护路径与 README 版本行（与 L2 range_check.py 同一份配置、同一个谓词） ----------
+has_python=0
+command -v python3 >/dev/null 2>&1 && has_python=1
+
+read_protected() {
+  if [ "$has_python" -eq 1 ] && [ -f .agents/gate-config.json ]; then
+    python3 - <<'PY' 2>/dev/null
+import json
+with open(".agents/gate-config.json", encoding="utf-8") as fh:
+    cfg = json.load(fh)
+prot = cfg.get("protected") or {}
+paths = [str(x) for x in (prot.get("paths") or [])]
+paths += [str(x) for x in (cfg.get("release_workflows") or [])]
+for item in paths:
+    print(item)
+PY
+  fi
+}
+
+protected=$(read_protected || true)
+if [ -z "$protected" ]; then
+  protected=$(cat <<'EOF'
+CHANGELOG.md
+frontend/package.json
+frontend/package-lock.json
+backend/pom.xml
+qbank-web/pom.xml
+.github/workflows/beta-release.yml
+.github/workflows/formal-release.yml
+.github/workflows/release.yml
+EOF
+)
+fi
+
+staged=$(git diff --cached --name-only 2>/dev/null || true)
+hits=""
+if [ -n "$staged" ] && [ -n "$protected" ]; then
+  while IFS= read -r p; do
+    [ -n "$p" ] || continue
+    while IFS= read -r f; do
+      [ -n "$f" ] || continue
+      if [ "$f" = "$p" ]; then hits="$hits$f
+"; fi
+    done <<< "$staged"
+  done <<< "$protected"
+fi
+hits=$(printf '%s' "$hits" | sed '/^$/d' | sort -u)
+
+# README.MD 只拦版本行（启动 jar 名）的变化，正常文档改动放行
+readme_change=""
+if [ -n "$staged" ] && printf '%s\n' "$staged" | grep -qx 'README.MD'; then
+  readme_ver() { git show "$1" 2>/dev/null | grep -oE 'qbank-[0-9][^ ")]*\.jar' | head -1; }
+  old_v=$(readme_ver HEAD:README.MD)
+  new_v=$(readme_ver :README.MD)
+  if [ -n "$old_v" ] && [ -n "$new_v" ] && [ "$old_v" != "$new_v" ]; then
+    readme_change="$old_v -> $new_v"
+  fi
+fi
+
+if [ -z "$hits" ] && [ -z "$readme_change" ]; then
+  exit 0
+fi
+
+# 人类授权通道：同一对配置键、同一条正则、同一种精确匹配；读取/解析失败一律视为未授权（fail-closed）
+authorized=0
+if [ "$has_python" -eq 1 ] && [ -f .agents/gate-config.json ]; then
+  if python3 - "$msg_file" <<'PY'
+import json
+import re
+import sys
+try:
+    with open(".agents/gate-config.json", encoding="utf-8") as fh:
+        cfg = json.load(fh)
+    prot = cfg.get("protected") or {}
+    trailer = prot.get("protected_change_trailer")
+    allowed = prot.get("protected_change_allowed_values")
+    trailer = str(trailer).strip() if trailer else None
+    if not trailer or not isinstance(allowed, list):
+        sys.exit(1)
+    allowed = [str(x) for x in allowed]
+    with open(sys.argv[1], encoding="utf-8", errors="replace") as fh:
+        body = fh.read()
+    pat = re.compile(r"^\s*" + re.escape(str(trailer)) + r":\s*(.+?)\s*$", re.MULTILINE)
+    for m in pat.finditer(body):
+        if m.group(1).strip() in allowed:
+            sys.exit(0)
+    sys.exit(1)
+except SystemExit:
+    raise
+except Exception:
+    sys.exit(1)
+PY
+  then
+    authorized=1
+  fi
+fi
+
+if [ "$authorized" -eq 1 ]; then
+  while IFS= read -r f; do
+    [ -n "$f" ] && say "受保护路径已获人类授权放行：$f"
+  done <<< "$hits"
+  [ -n "$readme_change" ] && say "README 启动 jar 名改动已获人类授权放行：$readme_change"
+  exit 0
+fi
+
+while IFS= read -r f; do
+  [ -n "$f" ] && say "受保护路径被暂存且未获人类授权：$f"
+done <<< "$hits"
+[ -n "$readme_change" ] && say "README 启动 jar 名被暂存改动且未获人类授权：$readme_change"
+say "合法通道：① 发布白名单（作者 github-actions[bot] / 标题前缀 chore(release)）仅由 L2 range_check.py 认可，本层（L1）不放行；② 人类授权是本层唯一通道，也是 L1/L2 共同通道：提交信息加一行 Protected-Change-Approved-By: <授权人>，取值须精确等于 .agents/gate-config.json 的 protected_change_allowed_values 内某项。人工发布走 .github/scripts/bump-version.sh"
+exit 1
