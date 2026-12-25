@@ -95,9 +95,9 @@ try:
     prot = cfg.get("protected") or {}
     trailer = prot.get("protected_change_trailer")
     allowed = prot.get("protected_change_allowed_values")
+    trailer = str(trailer).strip() if trailer else None
     if not trailer or not isinstance(allowed, list):
         sys.exit(1)
-    trailer = str(trailer).strip()
     allowed = [str(x) for x in allowed]
     with open(sys.argv[1], encoding="utf-8", errors="replace") as fh:
         body = fh.read()
