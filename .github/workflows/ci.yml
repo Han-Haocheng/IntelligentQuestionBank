@@ -1,14 +1,16 @@
 # CI — 构建测试门禁（与 discipline.yml 互补，不重复其静态检查面）
 #
-# 为何不加 paths / paths-ignore 过滤：本工作流的 4 个 job 将注册为 REQUIRED status checks。
+# 为何不加 paths / paths-ignore 过滤：本工作流共 5 个 job——frontend-build / backend-package /
+# qbank-web-package / style-tokens 四个构建与令牌检查，加 pr-issue-link；五者均已纳入 dev 必需检查。
 # 一旦加路径过滤，未命中路径的 PR 上这些 check 会永久 pending，反而阻塞合入。
 # 因此这里永远做「全量跑」，由 concurrency 与 timeout-minutes 控制成本。
 #
-# job 名即必需检查名：frontend-build / backend-package / qbank-web-package / style-tokens，
+# job 名即必需检查名：frontend-build / backend-package / qbank-web-package / style-tokens / pr-issue-link，
 # 改动 job id 会同时打断分支保护规则，勿改。
 #
-# 不引用 secrets.*：依赖全部为公共资源（npmjs.org / Maven Central / Temurin），
-# 无私有 registry、无私有 Maven 仓，故无需任何凭据，也不注入 github.token。
+# 构建类 job 依赖全部为公共资源（npmjs.org / Maven Central / Temurin），无私有 registry、
+# 无私有 Maven 仓，故不引用 secrets.*；唯一例外是 pr-issue-link：用 job 级 permissions
+# （contents: read / issues: read）与 secrets.GITHUB_TOKEN 调 issues API（其余 job 不变）。
 # 不开 lfs: true：.gitattributes 只有 *.pptx 走 LFS，不参与任何构建。
 # 不重复 discipline.yml 已有面（py_compile / task check / gate.py doctor /
 # platform_entries.py check / range_check.py）：那些已在 push dev 与 PR dev 上跑，重复即造双源。
