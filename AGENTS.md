@@ -11,7 +11,7 @@
 2. **分支与推送**：任务在短命分支上开发（命名 `line/<issue号>-<slug>`），经 PR 合入 `dev`；`dev` 为集成分支，`main` / `beta` 只由发布工作流以合并或快进更新。禁止 force、rebase、打标签、直接 push `dev` / `main` / `beta`；push 任务分支与开 PR 只在用户明说「推送」后执行（协调者持预授权时的 fast-forward 推 dev 除外）。**每个 PR 必须对应一个 Issue**：PR 正文须含 `Closes #<号>` 或 `refs #<号>`，分支名带该 Issue 号；无 Issue 不开分支、不开 PR（由 `pr-issue-link` 检查强制）。
 3. **提交带 pathspec**：`git commit -m "..." -- <文件>`；禁止 `git add -A`；误暂存用 `git restore --staged <文件>` 摘出，不动工作树；禁止 `--no-verify`。
 4. **禁改清单**：版本声明文件（见「版本与发布」）、`CHANGELOG.md`、依赖与锁文件、`.github/workflows/` 发布三件（beta / formal / release）、他人未提交改动。人工发布走 `.github/scripts/bump-version.sh`。受保护路径的例外：提交信息含 `Protected-Change-Approved-By: <授权人>` 且该值在 `gate-config.json` 的 `protected_change_allowed_values` 内时，L1 与 L2 一致放行；此外无其它通道（`chore(release)` 前缀与 `github-actions[bot]` 作者沿用发布白名单）。
-5. **提交前必跑与 CI**：提交前跑 `python3 .agents/scripts/platform_entries.py check`；有结构化任务时加 `python3 .agents/scripts/task check <任务id>` 与 `python3 .agents/scripts/gate.py check`。PR 由 GitHub CI（`.github/workflows/ci.yml`）把关，检查名为 `frontend-build` / `backend-package` / `qbank-web-package` / `style-tokens`；在 ruleset 打开 required status checks 之前，本地门禁仍需全绿。
+5. **提交前必跑与 CI**：提交前跑 `python3 .agents/scripts/platform_entries.py check`；有结构化任务时加 `python3 .agents/scripts/task check <任务id>` 与 `python3 .agents/scripts/gate.py check`。PR 由 GitHub CI（`.github/workflows/ci.yml`）把关，检查名为 `frontend-build` / `backend-package` / `qbank-web-package` / `style-tokens` / `pr-issue-link`（前四项为构建与令牌检查，第五项校验 PR 正文指向存在的 Issue）；dev 的 ruleset 已把这五项设为必需检查，本地门禁仍需全绿。
 6. **写域互斥**：同一文件域同一时刻只允许一个写者，动手前声明写域；全量构建与门禁由协调者统一执行。
 7. **任务状态以 GitHub 为准**：Issue 记录需求与状态、PR 记录交付与审查、Project 看板做调度；`.agents/COLLAB_STATE.md` 与 `.agents/tasks/` 降为本机缓存（供离线使用），与 GitHub 冲突时以 GitHub 为准，不再要求持锁才能写。
 8. **越界即停**：方案偏离、门禁变红、契约冲突、无归属改动 → 保留现场上报，不盲目重试，不自行扩大范围。
@@ -52,17 +52,17 @@
 - 样式令牌：`bash .agents/scripts/check_md_tokens.sh`
 - DB：本项目无自动 DB 门禁（本项目无此项自动化）；改 `db/init.sql` 须人工验证可重复导入（幂等）
 - 文档：`docs/` 下 md 受 `.agents/doc-standard.json` 约束（入口 `gate.py:92`，配置读取在 `.agents/scripts/doc_check.py:23`，经 `gate-config.json:3` 的 `doc_standard` 加载）
-- CI：PR 到 dev/main/beta 与 push 到 dev 触发 `.github/workflows/ci.yml`（frontend-build / backend-package / qbank-web-package / style-tokens）。
+- CI：PR 到 dev/main/beta 与 push 到 dev 触发 `.github/workflows/ci.yml`（frontend-build / backend-package / qbank-web-package / style-tokens / pr-issue-link；`pr-issue-link` 仅 pull_request 事件运行）。
 
 ## 门槛阶梯
 
 | 层 | 位置 | 强度 | 内容 |
 |---|---|---|---|
 | L1 | `.githooks/` | 提前发现 | `bash .agents/scripts/bootstrap.sh` 安装 `core.hooksPath`；无任务上下文也检查提交格式、受保护路径、平台入口同源 |
-| L2 | `.github/workflows/`（`discipline.yml` 静态门禁 + `ci.yml` 构建测试） | 权威，不可绕过 | 提交范围校验（格式 / 禁改文件 / 白名单）、平台入口同源、任务与门禁自检、GitHub CI 四个构建/测试检查（frontend-build / backend-package / qbank-web-package / style-tokens） |
+| L2 | `.github/workflows/`（`discipline.yml` 静态门禁 + `ci.yml` 构建测试） | 权威，不可绕过 | 提交范围校验（格式 / 禁改文件 / 白名单）、平台入口同源、任务与门禁自检、GitHub CI 五个检查（frontend-build / backend-package / qbank-web-package / style-tokens / pr-issue-link） |
 | L3 | 协调者验收 | 兜底 | 复查提交内容、全仓复跑门禁、检查影响域接口兼容 |
 
-现状（更新于 2026-12-25）：dev 的 ruleset 已开启 required status checks 与 pull_request 规则（四个检查名见上表；`required_approving_review_count=0`、只允许 squash、bypass 仅 DeployKey），`static`（discipline.yml）与四个构建检查均已真实跑过并通过；main/beta 的 ruleset 仍无必需检查。
+现状（更新于 2026-12-25）：dev 的 ruleset 已开启 required status checks 与 pull_request 规则（五个检查名见上表；`required_approving_review_count=0`、只允许 squash、bypass 仅 DeployKey），`static`（discipline.yml）与五个检查均已真实跑过并通过；main/beta 的 ruleset 仍无必需检查。
 
 版本放行白名单：作者 `github-actions[bot]` 或标题前缀 `chore(release)`；其余提交触及版本声明或 `CHANGELOG.md` 一律由 L2 阻断；受保护路径另有人类授权通道：提交信息带 `Protected-Change-Approved-By: <授权人>`（授权人取自 `gate-config.json`）
 
@@ -80,7 +80,7 @@
 - **FUSE 孤儿文件陷阱（ENOTEMPTY）**：证据 = `.agents/COLLAB_STATE.md:49`、`:109`。现状 = `frontend/node_modules/@rollup/rollup-linux-x64-gnu` 曾因 `.fuse_hidden*` 致 `npm ci` ENOTEMPTY；同源改动后 `gate.py build --scope frontend` 每次都跑 `npm ci`，该陷阱会直接命中此命令。本次未复跑，未坐实。
 - **doc-standard 将 docs/ 业务文档判为 design 而必然判红**：证据 = `.agents/scripts/gate.py:45-53`（路径不含 incident/release/task 即归 design）、`:90-94`（仅对暂存区中 `docs/` 的 .md 调 `doc_check.validate`）、`.agents/doc-standard.json` 只有 `vague_words`/`max_lines`/`required_sections` 三键、无按路径或文件名匹配的键；实测 5 个业务 md 行数为 739/245/179/101/329（design 上限 150）、必备章节缺 8、含糊词「可能」命中。现状 = `docs/` 下业务文档一旦进入暂存区并按 design 校验即报错，与其是否真是设计文档无关；该路径仅在 `gate.py check` 跑起来时才可达（见本节「L2 不跑 `gate.py check`」条）。本轮不动：修它要改门禁口径（新增路径豁免或类型映射），属契约面变更且不在本轮授权内。
 - **受保护路径在「重命名走」时两层均漏拦**：证据 = 2026-12-25 本工作树实测：`git mv` 一个受保护文件（改为非受保护名）后 `git diff --cached --name-status` 为 `R100 旧 新`，而 `--name-only` 只列新名（`diff.renames` 默认 true）；L1 `.githooks/commit-msg` 与 L2 `.agents/scripts/range_check.py` 取文件集合都用 `--name-only`，实测两层 rc 均为 0（放行）。现状 = 受保护文件可经重命名绕过两层拦截（既有口径，非本轮引入）。本轮不动：收紧需两层同时改为比对 `--name-status` 的旧名（或加 `--no-renames` / `-M0`），属门禁口径变更，未获授权。
-- **dev 强制规则已开启（更新于 2026-12-25）**：证据 = `gh api repos/Han-Haocheng/IntelligentQuestionBank/rulesets/22777166` 实测 `rules=[deletion, non_fast_forward, pull_request, required_status_checks]`、`bypass=[{actor_type: DeployKey, bypass_mode: always}]`、required checks = `frontend-build` / `backend-package` / `qbank-web-package` / `style-tokens`、`strict_required_status_checks_policy=false`、`required_approving_review_count=0`、`allowed_merge_methods=[squash]`；`22776837`（main/beta）未改动。现状 = dev 上必须经 PR 且四个检查通过才可合入，直推仅 DeployKey 可绕过（供发布流推送版本提交）。本次不动：main/beta 的 ruleset 仍无必需检查，如需加固另立一笔。
+- **dev 强制规则已开启（更新于 2026-12-25）**：证据 = `gh api repos/Han-Haocheng/IntelligentQuestionBank/rulesets/22777166` 实测 `rules=[deletion, non_fast_forward, pull_request, required_status_checks]`、`bypass=[{actor_type: DeployKey, bypass_mode: always}]`、required checks = `frontend-build` / `backend-package` / `qbank-web-package` / `style-tokens` / `pr-issue-link`、`strict_required_status_checks_policy=false`、`required_approving_review_count=0`、`allowed_merge_methods=[squash]`；`22776837`（main/beta）未改动。现状 = dev 上必须经 PR 且五个检查通过才可合入，直推仅 DeployKey 可绕过（供发布流推送版本提交）。本次不动：main/beta 的 ruleset 仍无必需检查，如需加固另立一笔。`pr-issue-link` 仅 pull_request 事件运行（dev push 时为 skipped）；发布流推 dev 走 DeployKey bypass（always）不受必需检查约束。
 - **分支命名与建 Issue 的口径（已定，2026-12-25）**：每个 PR 必须对应一个 Issue（RULES 第 2 条，`pr-issue-link` 检查强制）——先建 Issue 再开分支与 PR；无 Issue 不得开分支与 PR。此前本轮早期曾因无 Issue 而用日期段命名分支，该偏离已由本条消除。
 - **合并方式已收口（更新于 2026-12-25）**：证据 = `gh repo view` 实测 `mergeCommitAllowed=false`、`squashMergeAllowed=true`、`rebaseMergeAllowed=false`、`deleteBranchOnMerge=true`（此前读数为三开关全开 + 不自动删分支）。现状 = 只允许 squash 合并、合并后自动删头分支。本次不动：该设置已在 GitHub 侧生效，本条仅同步读数。
 - **发布流的 DeployKey 推 dev 尚未被真实执行**：证据 = 2026-12-25 dev push 触发的 Beta Release run `51751266145` 全部 12 个业务步 skipped（阈值 `RELEASE_THRESHOLD=10`，实测 `git rev-list --count origin/beta..origin/dev` = 1）；历史上唯一真跑 run `40514667213`（2026-10-27）用的是**改动前**的工作流（`GITHUB_TOKEN` 直推 dev），不能证明新路径。现状 = `git push "${PUBLISH_REMOTE}" HEAD:dev` 这条新路径需等 dev 相对 beta 再积约 9 个提交、或手动派发一次 beta 才会被验证；main/beta 的规则集仍无必需检查，其直推不经构建测试。
