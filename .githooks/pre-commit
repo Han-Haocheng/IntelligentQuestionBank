@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # .githooks/pre-commit — L1 强制层（平台无关，仅依赖 git + bash，python3 可选）
-# 顺序：① 平台入口同源 ② 受保护路径（已移至 commit-msg）③ README 版本行 ④ 结构化任务门禁
-# 说明：过去「无任务上下文直接 exit 0」已移除；①② 在任何提交上都执行。
+# 顺序：① 平台入口同源 ② 受保护路径与 README 版本行（已移至 commit-msg）③ 结构化任务门禁
+# 说明：过去「无任务上下文直接 exit 0」已移除；① 在任何提交上都执行；② 由 commit-msg 承担。
 set -u
 
 say() { echo "[gate] $*" >&2; }
@@ -28,28 +28,8 @@ else
   say "① 未找到 python3，平台入口同源校验降级跳过（bash 检查继续）"
 fi
 
-# ---------- ② 受保护路径校验已移至 commit-msg（该阶段才能读到提交信息） ----------
-say "② 受保护路径校验已移至 commit-msg"
-staged=$(git diff --cached --name-only 2>/dev/null || true)
-
-# ---------- ②b README 版本行（启动 jar 名）：只拦版本行，正常文档改动放行 ----------
-if [ -n "$staged" ] && printf '%s\n' "$staged" | grep -qx 'README.MD'; then
-  readme_ver() { git show "$1" 2>/dev/null | grep -oE 'qbank-[0-9][^ ")]*\.jar' | head -1; }
-  old_v=$(readme_ver HEAD:README.MD)
-  new_v=$(readme_ver :README.MD)
-  if [ -n "$old_v" ] && [ -n "$new_v" ] && [ "$old_v" != "$new_v" ]; then
-    if [ "${ALLOW_PROTECTED:-0}" = "1" ]; then
-      say "②b ALLOW_PROTECTED=1 放行 README 版本行：$old_v -> $new_v"
-    else
-      say "②b README 启动 jar 名被暂存改动：$old_v -> $new_v（发布类改动用 ALLOW_PROTECTED=1 并走 bump-version.sh）"
-      exit 1
-    fi
-  else
-    say "②b README 版本行未变化"
-  fi
-else
-  say "②b 未暂存 README.MD，跳过版本行检查"
-fi
+# ---------- ② 受保护路径与 README 版本行校验已移至 commit-msg（该阶段才能读到提交信息） ----------
+say "② 受保护路径与 README 版本行校验已移至 commit-msg"
 
 # ---------- ③ 结构化任务门禁（仅有任务上下文时） ----------
 if [ -n "${GATE_TASK_ID:-}" ] || [ -s .agents/tasks/.current ]; then

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# .githooks/commit-msg — L1 强制层（提交格式 + 受保护路径的人类授权通道）
+# .githooks/commit-msg — L1 强制层（提交格式 + 受保护路径/README 版本行的人类授权通道）
 # 受保护路径拦截从 pre-commit 移到本钩子：只有 commit-msg 阶段能读到提交信息。
 set -u
 msg_file=${1:?缺少 commit message 文件}
@@ -19,7 +19,7 @@ if [ -n "${GATE_TASK_ID:-}" ] || [ -s .agents/tasks/.current ]; then
   fi
 fi
 
-# ---------- ③ 受保护路径（与 L2 range_check.py 同一份配置、同一个谓词） ----------
+# ---------- ③ 受保护路径与 README 版本行（与 L2 range_check.py 同一份配置、同一个谓词） ----------
 has_python=0
 command -v python3 >/dev/null 2>&1 && has_python=1
 
@@ -53,7 +53,7 @@ EOF
 )
 fi
 
-staged=$(git diff --cached --name-only --diff-filter=ACMR 2>/dev/null || true)
+staged=$(git diff --cached --name-only 2>/dev/null || true)
 hits=""
 if [ -n "$staged" ] && [ -n "$protected" ]; then
   while IFS= read -r p; do
@@ -67,7 +67,18 @@ if [ -n "$staged" ] && [ -n "$protected" ]; then
 fi
 hits=$(printf '%s' "$hits" | sed '/^$/d' | sort -u)
 
-if [ -z "$hits" ]; then
+# README.MD 只拦版本行（启动 jar 名）的变化，正常文档改动放行
+readme_change=""
+if [ -n "$staged" ] && printf '%s\n' "$staged" | grep -qx 'README.MD'; then
+  readme_ver() { git show "$1" 2>/dev/null | grep -oE 'qbank-[0-9][^ ")]*\.jar' | head -1; }
+  old_v=$(readme_ver HEAD:README.MD)
+  new_v=$(readme_ver :README.MD)
+  if [ -n "$old_v" ] && [ -n "$new_v" ] && [ "$old_v" != "$new_v" ]; then
+    readme_change="$old_v -> $new_v"
+  fi
+fi
+
+if [ -z "$hits" ] && [ -z "$readme_change" ]; then
   exit 0
 fi
 
@@ -86,6 +97,7 @@ try:
     allowed = prot.get("protected_change_allowed_values")
     if not trailer or not isinstance(allowed, list):
         sys.exit(1)
+    trailer = str(trailer).strip()
     allowed = [str(x) for x in allowed]
     with open(sys.argv[1], encoding="utf-8", errors="replace") as fh:
         body = fh.read()
@@ -108,11 +120,13 @@ if [ "$authorized" -eq 1 ]; then
   while IFS= read -r f; do
     [ -n "$f" ] && say "受保护路径已获人类授权放行：$f"
   done <<< "$hits"
+  [ -n "$readme_change" ] && say "README 启动 jar 名改动已获人类授权放行：$readme_change"
   exit 0
 fi
 
 while IFS= read -r f; do
   [ -n "$f" ] && say "受保护路径被暂存且未获人类授权：$f"
 done <<< "$hits"
-say "合法通道有二：① 发布白名单（L2）：作者 github-actions[bot] 或标题前缀 chore(release)；② 人类授权：提交信息加一行 Protected-Change-Approved-By: <授权人>，取值须精确等于 .agents/gate-config.json 的 protected_change_allowed_values 内某项（此通道同时过 L1 与 L2）。人工发布走 .github/scripts/bump-version.sh"
+[ -n "$readme_change" ] && say "README 启动 jar 名被暂存改动且未获人类授权：$readme_change"
+say "合法通道：① 发布白名单（作者 github-actions[bot] / 标题前缀 chore(release)）仅由 L2 range_check.py 认可，本层（L1）不放行；② 人类授权是本层唯一通道，也是 L1/L2 共同通道：提交信息加一行 Protected-Change-Approved-By: <授权人>，取值须精确等于 .agents/gate-config.json 的 protected_change_allowed_values 内某项。人工发布走 .github/scripts/bump-version.sh"
 exit 1
