@@ -17,6 +17,19 @@
 8. **越界即停**：方案偏离、门禁变红、契约冲突、无归属改动 → 保留现场上报，不盲目重试，不自行扩大范围。
 <!-- RULES:END -->
 
+## AI 工作流
+
+> 本节登记本仓 AI 工作流的现状事实与最小口径，不复制全局文档全文；全局 `~/.dsh/AGENTS.md` 优先级更高，冲突以全局为准。
+
+1. **派工机制现状**：本仓无 `.agents/flow` → project-flow 未初始化 → 按通用派工执行：不建卡、不写决策、不做 claim / 门禁台账动作。若后续建卡，任务书以 `.agents/tasks/TASK-00x`（markdown，已跟踪）为准；当前仅 `TASK-001.md`、`TASK-002.md`。
+2. **台账判定键与遗留物**：判定键 = 主检出 `<root>/.agents/flow/flow.json` 存在且 `schema: 2`；不存在即未初始化（依据：project-flow `packages/core/lib/store/contract.mjs:24` `CONTRACT_REL = '.agents/flow/flow.json'`、`CONTRACT.md:1365`）。遗留物：根 `flow.json`（schema 1，2026-10-28，未跟踪未入库，当前 loader 无读取点）与 `.dsh/flow/`（schema 2 但 `store.root = ".dsh/flow"`，2026-10-30，被 `.gitignore:31` 忽略）均为 2026-11-08 布局变更前产物（project-flow `fe4827d`）；**派工 / 门禁 / 巡检不读不写、不作判据**，清理另立一笔。本工作树内无这两处遗留物。
+3. **子代理角色与写域**：三类角色——分析（只读取证）/ 实现（改文件、跑门禁）/ 裁决（评审放行），按领域长期复用、不新建同域代理；同一文件同一时刻仅一个写者。派工必须写死双重范围（可读范围、可写路径、可跑命令）。角色定义与纪律引用全局 §一，本文件不复制全文。
+4. **派工必带项**：① 技能（本仓无 `.agents/flow` 且无仓内角色技能时，改为内联「逐步骤循环表：步 / 命令 / 判据 / 回退」，并写明这是替代口径）；② 禁 `wait_agent` 轮询，派工后本轮收尾、等唤醒；③ 子代理只回结论，不贴完整 diff 与长日志。三项均为全局 §一的收窄，不新增权限。
+5. **输出预算**：单条工具输出 ≤8KB；超限只回头 60 行 + 尾 20 行 + 落盘路径；大 JSON / 日志 / 全量表落文件只回路径。引用全局 §五。
+6. **记忆系统路由**：空间 id 与路由以全局 `~/.dsh/AGENTS.md` §四 M1–M3 为唯一真源，**本文件不复制 UUID 清单**。实测事实：题库路由空间 `d7b1afe3…` 当前 `active=false`，写入前需先激活；M3 尚未覆盖 `default` 与 `legado` 两个 active 空间。双轨边界：历史决策走 mnemon（M1–M3），资料原文走 OpenViking `find` 且限 `--uri viking://user/hanhaocheng/resources`，两库不混用（引用全局 §五）。
+7. **工作树与分支**：DSH 独立工作树位于 `.agents/worktrees/<name>`（本机运行环境、不入 git），分支名即工作树名。第 2 条硬性约定「本地唯一开发分支 dev」约束**主检出**；工作树内提交按 pathspec 定点提交，push / 切分支仍按第 2 条与全局 T4 执行。依据：`git worktree list` 实测主检出在 `dev`，本次工作树分支为 `dsh-f7a344e0-85cd`。
+8. **第三方前置与归类**：第三方操作前置引用全局 §六；对话归类 D1–D4 引用全局 §五，本文件不重写。
+
 ## 平台入口
 
 | 项 | 约定 |
@@ -33,10 +46,12 @@
 ## 验证门禁（全绿才提交；缺项须显式写「本项目无此项」）
 
 - 前端：`(cd frontend && npm ci && npm run build)`
+  - 同源说明：`.agents/gate-config.json` 的 `build.frontend` 为 `bash -c "npm ci && npm run build"`（cwd=frontend），与本行、`.github/workflows/release.yml:75-76` 及 `:154-155`、`docs/13-frontend-md3-审计与迁移方案.md:66,80` 一致；`gate.py:191-194` 按单条 argv 直接 exec，故用一层 shell 承载两条命令。
 - 后端：`mvn -B -DskipTests package --file backend/pom.xml`
 - qbank-web：`mvn -B -DskipTests package --file qbank-web/pom.xml`
 - 样式令牌：`bash .agents/scripts/check_md_tokens.sh`
-- DB：改 `db/init.sql` 需验证可重复导入（幂等）
+- DB：本项目无自动 DB 门禁（本项目无此项自动化）；改 `db/init.sql` 须人工验证可重复导入（幂等）
+- 文档：`docs/` 下 md 受 `.agents/doc-standard.json` 约束（入口 `gate.py:92`，配置读取在 `.agents/scripts/doc_check.py:23`，经 `gate-config.json:3` 的 `doc_standard` 加载）
 
 ## 门槛阶梯
 
@@ -47,6 +62,19 @@
 | L3 | 协调者验收 | 兜底 | 复查提交内容、全仓复跑门禁、检查影响域接口兼容 |
 
 版本放行白名单：作者 `github-actions[bot]` 或标题前缀 `chore(release)`；其余提交触及版本声明或 `CHANGELOG.md` 一律由 L2 阻断。
+
+## 已知缺口（登记，非裁决）
+
+本节只登记事实与现状，**不改变任何门禁强度**；每条列出证据、现状与本次不动的原因。
+
+- **平台入口同源零覆盖**：`.agents/platforms.json:8` `targets: []`，仓内无任何登记入口文件。现状：`platform_entries.py check` 属空集绿 rc=0，同源校验对入口文件无实际约束。本次不动：登记新平台或收紧门禁属契约面决策，未获授权。
+- **L2 不跑 `gate.py check`**：`.github/workflows/discipline.yml:24-37` 只做 `py_compile` / `task check --all-active` / `gate.py doctor`（`:24-29`）与平台入口同源（`:30-37`）；scope、文档标准、sync 校验只挂 L1 且需任务上下文。现状：CI 权威层未覆盖上述三面。本次不动：补进 L2 即改门禁强度。
+- **台账 Active 与任务书不符**：`.agents/COLLAB_STATE.md:40`、`:46` 声明 TASK-003 / TASK-004，而 `.agents/tasks/` 只有 `TASK-001.md`、`TASK-002.md`。现状：门禁仅 WARN，rc=0。本次不动：补 TASK-003/004 属新增交付物，已明确排除；WARN 不升级。
+- **LFS 钩子挡 push**：本工作树 4 个未跟踪 git-lfs 钩子 `.githooks/post-checkout`、`post-commit`、`post-merge`、`pre-push`（`git status --porcelain` 实测 `??`），而 `gate.py:140-142` 的 push 门禁要求工作区干净（`worktree: DIRTY`）。现状：push 前需先处置这 4 个文件。本次不动：清理或纳管属本机环境处置，另立一笔。
+- **协作技能版本双源**：`.agents/COLLAB_STATE.md:12` 记「通用 2.9 / 项目 2.6」，`.agents/templates/collab-state.md:8` 仍 2.3 / 2.2。现状：两者所指技能实体在仓内与本机均未找到。本次不动：版本数字与台账模板属另一写域，且实体缺失无法核对。
+- **发布双源**：`.github/RELEASE_AUTOMATION.md` 存在，但本文件「版本与发布」节未引用。现状：发布口径有两个来源，读者可能只看其一。本次不动：本轮只做事实补登，发布节文本未在授权范围内改动。
+- **沙箱内前端门禁不可执行**：证据 = 2026-12-25 本工作树实测 `cd frontend && npm ci` → `touch /home/hanhaocheng/.npm/probe: 只读文件系统`、`EXIT=226`；对照 `.agents/COLLAB_STATE.md:33` 记协调者在原生 FS 副本 `npm ci` + `vite build` ✓。现状 = DSH 会话沙箱把工作区外 `~/.npm` 挂只读，`gate.py build --scope frontend` 在 DSH 会话内预计失败。本次未在原生 shell 复跑，未坐实。
+- **FUSE 孤儿文件陷阱（ENOTEMPTY）**：证据 = `.agents/COLLAB_STATE.md:49`、`:109`。现状 = `frontend/node_modules/@rollup/rollup-linux-x64-gnu` 曾因 `.fuse_hidden*` 致 `npm ci` ENOTEMPTY；同源改动后 `gate.py build --scope frontend` 每次都跑 `npm ci`，该陷阱会直接命中此命令。本次未复跑，未坐实。
 
 ## 版本与发布
 
