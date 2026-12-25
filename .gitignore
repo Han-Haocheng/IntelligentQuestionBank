@@ -39,3 +39,11 @@ qbank-web/target/
 # Python 字节码缓存（不入库）
 __pycache__/
 *.pyc
+
+# DSH 独立工作树（本机运行环境，不入 git；见 AGENTS.md「AI 工作流」第 7 条）
+.agents/worktrees/
+# git-lfs 在 core.hooksPath=.githooks 下生成的本机钩子
+.githooks/post-checkout
+.githooks/post-commit
+.githooks/post-merge
+.githooks/pre-push
