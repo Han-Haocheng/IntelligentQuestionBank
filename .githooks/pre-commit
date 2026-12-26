@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# .githooks/pre-commit — L1 强制层（平台无关，仅依赖 git + bash，python3 可选）
+# 顺序：① 平台入口同源 ② 受保护路径与 README 版本行（已移至 commit-msg）③ 结构化任务门禁
+# 说明：过去「无任务上下文直接 exit 0」已移除；① 在任何提交上都执行；② 由 commit-msg 承担。
+set -u
+
+say() { echo "[gate] $*" >&2; }
+
+root=$(git rev-parse --show-toplevel 2>/dev/null) || { say "不在 git 仓库内，跳过"; exit 0; }
+cd "$root" || { say "无法进入仓库根目录，跳过"; exit 0; }
+
+has_python=0
+command -v python3 >/dev/null 2>&1 && has_python=1
+
+# ---------- ① 平台入口同源（有 python3 才跑；缺失降级不阻断） ----------
+pe=".agents/scripts/platform_entries.py"
+if [ "$has_python" -eq 1 ]; then
+  if [ -f "$pe" ]; then
+    say "① 平台入口同源校验：$pe check"
+    if ! python3 "$pe" check; then
+      say "平台入口与 AGENTS.md 的 RULES 块不一致；先 python3 $pe generate 再提交"
+      exit 1
+    fi
+  else
+    say "① 未找到 $pe，平台入口同源校验降级跳过（CI 仍强制）"
+  fi
+else
+  say "① 未找到 python3，平台入口同源校验降级跳过（bash 检查继续）"
+fi
+
+# ---------- ② 受保护路径与 README 版本行校验已移至 commit-msg（该阶段才能读到提交信息） ----------
+say "② 受保护路径与 README 版本行校验已移至 commit-msg"
+
+# ---------- ③ 结构化任务门禁（仅有任务上下文时） ----------
+if [ -n "${GATE_TASK_ID:-}" ] || [ -s .agents/tasks/.current ]; then
+  if [ "$has_python" -eq 0 ]; then
+    say "③ 有任务上下文但缺少 python3，无法执行 gate.py check"
+    exit 1
+  fi
+  say "③ 结构化任务门禁：python3 .agents/scripts/gate.py check"
+  exec python3 .agents/scripts/gate.py check
+fi
+
+say "③ 无任务上下文（GATE_TASK_ID/.current），结构化门禁跳过；①② 已执行"
+exit 0

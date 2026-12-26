@@ -1,0 +1,123 @@
+# CI — 构建测试门禁（与 discipline.yml 互补，不重复其静态检查面）
+#
+# 为何不加 paths / paths-ignore 过滤：本工作流共 5 个 job——frontend-build / backend-package /
+# qbank-web-package / style-tokens 四个构建与令牌检查，加 pr-issue-link；五者均已纳入 dev 必需检查。
+# 一旦加路径过滤，未命中路径的 PR 上这些 check 会永久 pending，反而阻塞合入。
+# 因此这里永远做「全量跑」，由 concurrency 与 timeout-minutes 控制成本。
+#
+# job 名即必需检查名：frontend-build / backend-package / qbank-web-package / style-tokens / pr-issue-link，
+# 改动 job id 会同时打断分支保护规则，勿改。
+#
+# 构建类 job 依赖全部为公共资源（npmjs.org / Maven Central / Temurin），无私有 registry、
+# 无私有 Maven 仓，故不引用 secrets.*；唯一例外是 pr-issue-link：用 job 级 permissions
+# （contents: read / issues: read）与 secrets.GITHUB_TOKEN 调 issues API（其余 job 不变）。
+# 不开 lfs: true：.gitattributes 只有 *.pptx 走 LFS，不参与任何构建。
+# 不重复 discipline.yml 已有面（py_compile / task check / gate.py doctor /
+# platform_entries.py check / range_check.py）：那些已在 push dev 与 PR dev 上跑，重复即造双源。
+name: CI
+
+on:
+  push:
+    branches: [dev]
+  pull_request:
+    branches: [dev, main, beta]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ---------- 前端构建（npm ci + vite build） ----------
+  frontend-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    # 工作目录只作用于本 job，不在文件顶部写 defaults 影响全局
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v5
+
+      - name: 安装 Node.js 22
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: 安装依赖
+        run: npm ci
+
+      - name: 构建前端
+        run: npm run build
+
+  # ---------- 后端打包（含单测） ----------
+  backend-package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v5
+
+      - name: 安装 JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      # 刻意不跳过测试：backend 现有 17 个测试文件 / 193 个 @Test，
+      # 全部为纯单测、无 @SpringBootTest、不连数据库，故可在 CI 直接跑。
+      - name: 打包后端
+        run: mvn -B package --file backend/pom.xml
+
+  # ---------- qbank-web 打包 ----------
+  qbank-web-package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v5
+
+      - name: 安装 JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      # 该模块无 src/test，与 AGENTS.md「验证门禁」及 .agents/gate-config.json 逐字同源
+      - name: 打包 qbank-web
+        run: mvn -B -DskipTests package --file qbank-web/pom.xml
+
+  # ---------- 样式令牌门禁 ----------
+  style-tokens:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v5
+
+      - name: 样式令牌校验
+        run: bash .agents/scripts/check_md_tokens.sh
+
+  # ---------- PR 必须对应 Issue ----------
+  pr-issue-link:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v5
+
+      - name: 校验 PR 正文指向存在的 Issue
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 .agents/scripts/check_pr_issue.py

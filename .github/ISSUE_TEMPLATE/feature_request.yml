@@ -1,0 +1,54 @@
+name: "需求/增强"
+description: "提出新需求或对现有能力的增强，并给出可判定的验收标准"
+title: "[FEAT] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        需求要能被验收：只说「优化一下」「更好用」的条目会被打回，请把验收标准写成可判定的条目。
+  - type: textarea
+    id: problem
+    attributes:
+      label: 要解决的问题
+      description: 现在卡在哪里、谁受影响、不做会有什么后果。
+    validations:
+      required: true
+  - type: textarea
+    id: desired
+    attributes:
+      label: 想要的效果
+      description: 描述期望的结果形态与使用方式，不要写实现步骤。
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 可判定的验收标准
+      description: 必填。逐条写成能被判定为通过 / 不通过的文字。
+      placeholder: |
+        - [ ] <可判定的条目 1>
+        - [ ] <可判定的条目 2>
+    validations:
+      required: true
+  - type: dropdown
+    id: scope
+    attributes:
+      label: 影响域
+      description: 选填，可多选；用于确定门禁范围与评审人。
+      multiple: true
+      options:
+        - 前端
+        - 后端
+        - qbank-web
+        - DB
+        - 规范
+    validations:
+      required: false
+  - type: textarea
+    id: notes
+    attributes:
+      label: 备注与替代方案
+      description: 选填。写已考虑过的替代做法与取舍，或补充背景与相关链接。
+    validations:
+      required: false
