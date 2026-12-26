@@ -30,7 +30,7 @@ DEFAULT_RELEASE_WORKFLOWS = [
     ".github/workflows/formal-release.yml",
     ".github/workflows/release.yml",
 ]
-DEFAULT_RANGE = "origin/dev..HEAD"
+DEFAULT_RANGE = "origin/main..HEAD"
 
 SUBJECT_RE = re.compile(r"^(?P<type>[a-z]+)(?:\((?P<scope>[^()]+)\))?: (?P<rest>.+)$")
 
@@ -166,7 +166,7 @@ def readme_version(root, rev):
 def main():
     ap = argparse.ArgumentParser(prog="range_check", description="提交范围校验（标题格式/受保护路径）")
     g = ap.add_mutually_exclusive_group()
-    g.add_argument("--range", dest="range_spec", default=None, help="范围 A..B（默认 origin/dev..HEAD）")
+    g.add_argument("--range", dest="range_spec", default=None, help="范围 A..B（默认 origin/main..HEAD）")
     g.add_argument("--last", dest="last", type=int, default=None, help="HEAD 最近 N 个非 merge 提交")
     ap.add_argument("--json", action="store_true", help="JSON 输出")
     ap.add_argument("--root", default=None, help="仓库根（默认自动探测）")

@@ -125,15 +125,15 @@ def check(root, as_json=False):
 def push_check(root):
     errs = []
     branch = git(root, ["rev-parse", "--abbrev-ref", "HEAD"]).stdout.strip()
-    if branch != "dev":
-        errs.append({"path": "branch", "code": "NOT_DEV", "message": f"当前分支是 {branch}"})
+    if branch != "main":
+        errs.append({"path": "branch", "code": "NOT_MAIN", "message": f"当前分支是 {branch}"})
     fetch = git(root, ["fetch", "--quiet", "origin"])
     if fetch.returncode != 0:
         errs.append({"path": "fetch", "code": "FETCH_FAILED", "message": fetch.stderr.strip()})
     else:
-        anc = git(root, ["merge-base", "--is-ancestor", "origin/dev", "HEAD"])
+        anc = git(root, ["merge-base", "--is-ancestor", "origin/main", "HEAD"])
         if anc.returncode != 0:
-            errs.append({"path": "ff", "code": "NOT_FAST_FORWARD", "message": "origin/dev 不是 HEAD 的祖先"})
+            errs.append({"path": "ff", "code": "NOT_FAST_FORWARD", "message": "origin/main 不是 HEAD 的祖先"})
     tags = git(root, ["tag", "--points-at", "HEAD"]).stdout.strip()
     if tags:
         errs.append({"path": "tag", "code": "TAG_ON_HEAD", "message": tags})

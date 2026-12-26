@@ -1,6 +1,6 @@
 Closes #<issue号>
 
-<!-- 提交前确认：目标分支为 dev（main / beta 不接受人工 PR 合并）；任务分支命名 line/<issue号>-<slug>；改动只落在本次任务的写域内。 -->
+<!-- 提交前确认：目标分支为 main（唯一长期分支）；任务分支命名 line/<issue号>-<slug>，从 main 切出；改动只落在本次任务的写域内。 -->
 
 ## 关联 Issue
 
@@ -30,14 +30,19 @@ Closes #<号>
 ## 门禁清单
 
 - [ ] `python3 .agents/scripts/platform_entries.py check` 通过
-- [ ] 本地门禁全绿（ruleset 尚未打开 required status checks，CI 仅供参考、本地仍需全绿）：
+- [ ] 本地门禁全绿（`.githooks/` 仅作提前发现，合并闸门是必需检查）：
   - [ ] 前端：`cd frontend && npm ci && npm run build`
   - [ ] 后端：`mvn -B package --file backend/pom.xml`
   - [ ] qbank-web：`mvn -B -DskipTests package --file qbank-web/pom.xml`
+  - [ ] 测试：后端 193 个 `@Test` 随 `backend-package` 跑；前端与 qbank-web 本项目无自动化测试（本项目无此项自动化）
   - [ ] 改 `db/init.sql` 时：人工验证可重复导入（幂等）
 - [ ] 样式令牌：`bash .agents/scripts/check_md_tokens.sh`
-- [ ] CI 四个检查全绿：`frontend-build` / `backend-package` / `qbank-web-package` / `style-tokens`
+- [ ] 必需检查六项全绿：`frontend-build` / `backend-package` / `qbank-web-package` / `style-tokens` / `pr-issue-link` / `static`
 - [ ] 未涉及的影响域在上方显式写「本项目无此项」，不留空勾
+
+## 红因分析（若本 PR 检查曾变红）
+
+<!-- 审查报告 = 对必需检查「出红」的分析结论；未变红可留空。 -->
 
 ## 影响域与回退
 
