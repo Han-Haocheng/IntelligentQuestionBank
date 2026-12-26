@@ -1,23 +1,22 @@
-# Beta 自动跟进发布（tag 驱动；main 为唯一长期分支）
+# Beta 发布（手动派发；目标 Issue 驱动）
 # 触发:
-#   - push main: 自最新 v* 标签起累积 >= RELEASE_THRESHOLD 个提交时自动发布
-#   - workflow_dispatch(force=true): 忽略阈值立即发布(里程碑节奏)
-# 流程: 计算版本(-beta.N 递增; 正式版后按提交语义开新周期) -> 在 main 上 bump 提交 ->
-#       推 main -> 打 vX.Y.Z-beta.N 标签 -> 推标签 -> release.yml 由 tag 事件自动打包发布(prerelease)
-# 说明: beta 不再是分支; main 推送使用仓库 secret RELEASE_DEPLOY_KEY (write deploy key,
-#       被分支规则集 bypass 豁免)。版本 bump 提交推回 main 会再触发本工作流, 由 job 级
-#       if(actor / chore(release) 提交信息) 与阈值判定双重防自触发。
+#   - workflow_dispatch: 手动派发本文件即发布一次 beta
+# 说明:
+#   - 发布改为目标 Issue 驱动: 版本号与范围将由目标 Issue/里程碑提供;
+#     提交数阈值自动 beta 已废弃(push main 不再自动触发)。
+#   - 当前版本号暂由 .github/scripts/next-beta-version.sh 计算(基于当前版本与 v* 标签)。
+# 流程: 计算版本(-beta.N 递增) -> 在 main 上 bump 提交 -> 推 main ->
+#       打 vX.Y.Z-beta.N 标签 -> 推标签 -> release.yml 由 tag 事件自动打包发布(prerelease)
+# 说明: main 推送使用仓库 secret RELEASE_DEPLOY_KEY (write deploy key, 被分支规则集 bypass 豁免)。
 name: Beta Release
 
 on:
-  push:
-    branches: [ main ]
   workflow_dispatch:
     inputs:
       force:
-        description: '跳过 10 提交阈值, 立即发布 beta'
+        description: '保留参数（提交数阈值已废弃, 派发即发布）'
         required: false
-        default: false
+        default: true
         type: boolean
 
 permissions:
@@ -27,13 +26,8 @@ concurrency:
   group: beta-release
   cancel-in-progress: false
 
-env:
-  RELEASE_THRESHOLD: 10
-
 jobs:
   release:
-    # 防自触发: bot 推送, 或版本 bump 提交(chore(release): ...)推回 main 时, 不再发布
-    if: github.actor != 'github-actions[bot]' && !startsWith(github.event.head_commit.message, 'chore(release)')
     runs-on: ubuntu-latest
     steps:
       - name: 检出 main (全量历史与标签)
@@ -43,53 +37,19 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
 
-      - name: 计算待跟进提交数
-        run: |
-          LAST_TAG="$(git tag --list 'v*' --sort=-version:refname | head -1)"
-          if [ -z "${LAST_TAG}" ]; then
-            LAST_TAG="$(git rev-list --max-parents=0 HEAD)"
-            echo "main 上还没有 v* 标签, 按首次发布统计全部提交" >&2
-          fi
-          COUNT="$(git rev-list --count "${LAST_TAG}..HEAD")"
-          echo "COUNT=${COUNT}" >> "$GITHUB_ENV"
-          echo "自 ${LAST_TAG} 起 main 有 ${COUNT} 个提交 (阈值: ${RELEASE_THRESHOLD})"
-
-      - name: 阈值判定
-        id: gate
-        env:
-          FORCE: ${{ inputs.force }}
-        run: |
-          SUBJECT="$(git log -1 --format=%s HEAD)"
-          if [ "${FORCE}" = "true" ]; then
-            echo "proceed=true" >> "$GITHUB_OUTPUT"
-            echo "手动强制发布"
-          elif [ "${SUBJECT#chore(release)}" != "${SUBJECT}" ]; then
-            echo "proceed=false" >> "$GITHUB_OUTPUT"
-            echo "本次推送是版本 bump 自触发 (${SUBJECT}), 跳过"
-          elif [ "${COUNT}" -ge "${RELEASE_THRESHOLD}" ]; then
-            echo "proceed=true" >> "$GITHUB_OUTPUT"
-            echo "达到阈值, 开始发布"
-          else
-            echo "proceed=false" >> "$GITHUB_OUTPUT"
-            echo "未达阈值 (还差 $((RELEASE_THRESHOLD - COUNT)) 个提交), 跳过"
-          fi
-
       - name: 计算下一 beta 版本
         id: ver
-        if: steps.gate.outputs.proceed == 'true'
         run: |
           NEXT="$(bash .github/scripts/next-beta-version.sh)"
           echo "NEXT=${NEXT}" >> "$GITHUB_ENV"
           echo "下一版本: ${NEXT}"
 
       - name: 配置 git 身份
-        if: steps.gate.outputs.proceed == 'true'
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
 
       - name: 配置发布部署密钥 (推送受保护的 main)
-        if: steps.gate.outputs.proceed == 'true'
         env:
           RELEASE_DEPLOY_KEY: ${{ secrets.RELEASE_DEPLOY_KEY }}
         run: |
@@ -106,14 +66,12 @@ jobs:
           echo "main 推送将使用部署密钥 (bypass 分支规则集)"
 
       - name: 在 main 上升级版本号并提交
-        if: steps.gate.outputs.proceed == 'true'
         run: |
           bash .github/scripts/bump-version.sh "${NEXT}"
           git commit -m "chore(release): ${NEXT}" -- frontend/package.json frontend/package-lock.json backend/pom.xml qbank-web/pom.xml README.MD
           git push "${PUBLISH_REMOTE}" HEAD:main
 
       - name: 打标签并推送 (tag 事件触发 release.yml)
-        if: steps.gate.outputs.proceed == 'true'
         run: |
           git tag "v${NEXT}"
           git push "${PUBLISH_REMOTE}" "v${NEXT}"

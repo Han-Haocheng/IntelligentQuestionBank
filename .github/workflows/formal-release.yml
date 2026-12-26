@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: '正式版号 (如 1.3.0; 留空 = 自动去掉当前 -beta.N 后缀)'
+        description: '正式版号 (如 1.3.0; 留空 = 自动去掉当前 -beta.N 后缀)；版本号暂由输入提供, 后续改由目标 Issue 提供'
         required: false
         type: string
 
