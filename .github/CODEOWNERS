@@ -1,5 +1,5 @@
 # CODEOWNERS 只在分支规则（ruleset / branch protection）启用「Require review from Code Owners」时才生效；
-# 现状：dev 与 release 两个 ruleset 均无 pull_request 规则、也未启用 required status checks，
+# 现状：main / beta 的 ruleset 目前仅含 deletion / non_fast_forward（见 AGENTS.md 门槛阶梯），
 # 因此本文件目前不产生强制审查，仅作归属声明。
 # 语法：越靠下的匹配优先级越高；`*` 为兜底匹配。
 
